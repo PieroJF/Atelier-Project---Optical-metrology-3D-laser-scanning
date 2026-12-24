@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+type: software
+title: "Atelier. Optical metrology experiments with synthetic meshes and circular arcs"
+message: "Please cite the software revision and name the experiment you used."
+authors:
+  - given-names: Piero
+    family-names: Flores López
+repository-code: "https://github.com/PieroJF/Atelier-Project---Optical-metrology-3D-laser-scanning"
+license: MIT

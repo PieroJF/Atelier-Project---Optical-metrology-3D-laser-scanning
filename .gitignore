@@ -1,0 +1,20 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.DS_Store
+Thumbs.db
+
+# Avoid accidentally adding native design files and research data.
+*.[pP][lL][yY]
+*.[sS][tT][lL]
+*.[sS][tT][eE][pP]
+*.[sS][tT][pP]
+*.[sS][lL][dD]*
+*.[dD][xX][fF]
+*.npz
+*.npy
+*.bin
+*.zip
+.env
+private/

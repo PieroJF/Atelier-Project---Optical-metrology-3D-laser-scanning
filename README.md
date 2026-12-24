@@ -1,129 +1,73 @@
-# Atelier
+# Atelier · Optical metrology
 
-*Optical metrology & 3D laser scanning — the shareable layer of an MSc thesis.*
+**[Piero Flores López](https://www.linkedin.com/in/piero-jesus-flores-lopez/)** · MSc Robotics, University of Birmingham
 
-I'm [Piero Flores](https://www.linkedin.com/in/piero-jesus-flores-lopez/) — mechatronics
-engineer, MSc Robotics at the University of Birmingham. Atelier is the public, curated
-workspace for my thesis work in non-contact dimensional metrology: the physics and
-statistics the field runs on, a runnable uncertainty demo, and results as they clear
-review. Small on purpose. If it's here, it's meant to be shared.
+I designed a laser inspection system for machined steel cylinders in SolidWorks and wrote its measurement pipeline in Python. A virtual scan revealed a blind spot inside the part while the outside still looked complete.
 
----
+**[Explore the 3D viewer](https://pieroscv.com/projects/atelier-metrology/#synthetic-viewer)** · [Read the case study](https://pieroscv.com/projects/atelier-metrology/) · [Run the experiments](#run-the-experiments)
 
-## The thesis, at a glance
+[![Cutaway of a synthetic point cloud. Cyan points trace the sleeve and amber rings reveal its bore. Open the interactive viewer on pieroscv.](docs/synthetic-sleeve.png)](https://pieroscv.com/projects/atelier-metrology/#synthetic-viewer)
 
-**Non-contact optical inspection of machined cylindrical parts by laser triangulation
-scanning**, with automated pass/fail quality-control reporting.
+*The viewer generates a fictional sleeve in your browser. Drag to rotate, adjust the cutaway, or choose Compare to line up the mesh and the points. The thesis used a different part.*
 
-The question underneath it: can a compact optical system inspect large machined
-cylinders to gauge-grade uncertainty — and *prove* that claim with a defensible
-uncertainty statement, rather than assert it from a datasheet?
+## What the scan missed
 
-| | |
-|---|---|
-| Measurands | Outside diameter, inside diameter, roundness, wall thickness |
-| Part class | Machined steel cylinders — bores from 127 mm, OD to 203 mm, length to 610 mm |
-| Metrological bar | Expanded uncertainty **U(k=2) ≤ 25 µm** against a 254 µm part tolerance — **U/T ≤ 10%** (gauge-capable) |
-| Validation | Full **GUM/NIST uncertainty budget** (Type A + Type B → u_c → U = k·u_c) plus **Gage R&R** measurement system analysis |
-| Cost envelope | Engineered to a **~US$25,000** bill of materials |
-| Output | Automated pass/fail QC report per part |
+I tested the design in simulation. Three checks changed how I interpret a scan.
 
-The point is not the scanner — it is the proof. A measurement device you cannot put an
-uncertainty statement on is an opinion generator.
+| Question | What I found |
+| --- | --- |
+| [Did the probe see the whole bore?](https://pieroscv.com/projects/atelier-metrology/#coverage) | Near the end of the fine mesh, the share of valid inner readings fell from 100% to zero between neighbouring stations. The outer surface still returned data at both. |
+| [How close were the points to the intended shape?](https://pieroscv.com/projects/atelier-metrology/#mesh-study) | The points followed each mesh to about **2.5 µm RMS**. The mean absolute diameter error against the nominal solid fell from **143.0 to 1.8 µm** as I refined the mesh. |
+| [Could I recover a known offset?](https://pieroscv.com/projects/atelier-metrology/#offset-test) | I shifted the virtual part by 50 µm. Fitting circles to four uninterrupted outer sections recovered **49.9–50.1 µm** of that shift. |
 
-## How the measurement works — high level
+These checks address coverage, geometry and centre estimation. Physical validation remains open. [See the evidence and its limits](docs/case-study.md).
 
-The measurement approach is a five-stage pipeline. The *logic* of the pipeline is
-public; the hardware that implements it is not (see the IP note below).
+## Run the experiments
 
-```mermaid
-flowchart LR
-    A[Scan] --> B[Condition] --> C[Fit] --> D[Quantify] --> E[Decide]
-```
+The examples below use generated geometry and noise. They illustrate the measurement problems without using the research scans.
 
-1. **Scan** — laser-triangulation profiles of the part surface, non-contact.
-2. **Condition** — filter dropouts, outliers and reflection artefacts out of the raw
-   profiles ([why machined steel fights back](foundations/laser-triangulation.md)).
-3. **Fit** — least-squares geometry (circle, cylinder) turns thousands of noisy points
-   into the measurands.
-4. **Quantify** — a GUM/NIST uncertainty budget (Type A + Type B, with Monte Carlo
-   cross-checks) attaches a U(k=2) to every reported number.
-5. **Decide** — pass/fail against the tolerance *with the uncertainty accounted for*
-   (ISO 14253-style decision rules), emitted as a QC report.
+### 1. Can every point lie on the mesh and still give the wrong diameter?
 
-## What's in this repo
-
-| Piece | What it gives you |
-|---|---|
-| [`docs/uncertainty-primer.md`](docs/uncertainty-primer.md) | A didactic GUM/NIST primer: Type A/B uncertainty, combined and expanded uncertainty, and why U/T ≤ 10% is the line between a gauge and a guess |
-| [`foundations/laser-triangulation.md`](foundations/laser-triangulation.md) | Working notes on the sensing principle: Scheimpflug optics, the specs that matter, error sources on machined metal |
-| [`foundations/measurement-uncertainty.md`](foundations/measurement-uncertainty.md) | Terse working notes on the GUM chain, gauge capability and Gage R&R |
-| [`demos/circle_fit_monte_carlo.py`](demos/circle_fit_monte_carlo.py) | Runnable demo: least-squares circle fitting on synthetic laser profiles, with Monte Carlo propagation to an expanded uncertainty |
-
-## Quickstart — watch uncertainty propagate
-
-NumPy is the only dependency:
+Run this example with Python alone.
 
 ```bash
+python demos/mesh_reference.py
+```
+
+Take the midpoint of each side of a regular polygon inscribed in a circle 20 mm in diameter. The distance from every sample to its own edge rounds to zero. Yet the 12-sided polygon gives a fitted diameter of **19.3185 mm**. With 96 sides the fit reaches **19.9893 mm**.
+
+[Geometry and derivation](docs/mesh-reference.md) · [Four resolutions](data/mesh-reference.csv) · [Tests](tests/test_mesh_reference.py)
+
+### 2. Can a close fit hide an unstable diameter?
+
+With the same noise level and 800 points per profile, the diameter varied over **40 times more** at 30° than at 180°. When I fixed the centre at its true location, most of that difference disappeared.
+
+[![Synthetic circle fits. Both arcs have a mean radial RMS residual of 4.99 µm. Diameter standard deviation is 33.94 µm at 30 degrees and 0.80 µm at 180 degrees.](docs/arc-coverage.png)](https://pieroscv.com/projects/atelier-metrology/#arc-study)
+
+**[Try all four angles](https://pieroscv.com/projects/atelier-metrology/#arc-study)** · [Calculation and controls](docs/engineering-notes.md) · [Results by seed](data/arc-study.csv)
+
+From the repository root, use Python 3.12 in a virtual environment. The [reference environment](requirements.txt) includes NumPy for the fits and Matplotlib for the chart.
+
+```bash
+python -m pip install -r requirements.txt
 python demos/circle_fit_monte_carlo.py
+python demos/arc_study.py
+python -m unittest discover -s tests -v
 ```
 
-Deterministic output (fixed seed, 2,000 Monte Carlo runs):
+The [60° example](demos/circle_fit_monte_carlo.py) runs 2,000 fits. The [four-angle study](demos/arc_study.py) prints a CSV. Compare its `pooled` rows with the saved results. Each combines three seeds for a total of 6,000 trials. The [tests](tests/test_arc_study.py) also check the fitted diameters against a first-order prediction. To regenerate the chart, run [`python demos/render_arcs.py`](demos/render_arcs.py).
 
-```text
-true diameter          :   152.4000 mm
-mean fitted diameter   :   152.4003 mm   (bias +0.26 um)
-per-point sensor noise :        5.0 um (1 sigma)
-fit std dev (Type A)   :       8.23 um
-expanded U (k=2)       :      16.47 um   [fit noise only]
-```
+## Engineering notes
 
-What it demonstrates: a least-squares fit averages 800 points at 5 µm noise each into
-a diameter estimate with **U(k=2) = 16.47 µm of fit noise** — the statistical machinery
-that makes micrometre-level optical metrology possible at all.
+- [From SolidWorks to ROS 2 and CloudCompare](docs/case-study.md)
+- [Laser triangulation and surface effects](foundations/laser-triangulation.md)
+- [Measurement uncertainty and repeatability](foundations/measurement-uncertainty.md)
+- [A worked uncertainty budget and decision near a limit](docs/uncertainty-primer.md)
 
-> **Honesty note.** This is a *method* validation on **synthetic data** — simulated
-> Gaussian noise, not real sensor readings — and it covers **only the fit-noise row**
-> of a real uncertainty budget. Calibration, linearity, thermal and fixturing rows
-> stack on top. It is not an empirical result of the thesis system.
+## Scope and credit
 
-## Roadmap
+The editable CAD, production drawings, sensor configuration, original point clouds and acquisition software remain private. The code and CSV files in this repository cover the independent examples only.
 
-- [x] Foundations notes — laser triangulation, measurement uncertainty
-- [x] Monte Carlo circle-fit demo (synthetic, NumPy-only)
-- [x] GUM/NIST uncertainty primer ([`docs/uncertainty-primer.md`](docs/uncertainty-primer.md))
-- [ ] Roundness / form-error fitting demo (synthetic) — likely next
-- [ ] Gage R&R worked example on a synthetic crossed study
-- [ ] Empirical validation results and system photos — **after IP review and thesis submission (2026)**
+[How to cite this software](CITATION.cff) · [MIT licence](LICENSE) · [More of my work](https://pieroscv.com/projects/)
 
-This repo updates when material clears review, not on a schedule.
-
-## Intellectual property note
-
-System architecture, optical and mechanical design, CAD, sensor selection, suppliers,
-and the project's actual uncertainty budget are **intentionally withheld pending
-intellectual-property review**. What lands here is the shareable layer: the physics,
-the statistics, and generic, runnable demonstrations of the methods. Please don't read
-absence as omission — the line is deliberate.
-
-## Related public work
-
-- [QArm fruit sorting](https://github.com/PieroJF/Robot-qarm-fruit-sorting) —
-  vision-guided pick-and-place, analytical IK, hand-eye calibration (Umeyama SVD).
-  Team of 4 — my role: camera–arm calibration, fruit-detector tuning, voice
-  control, GUI concurrency.
-- [Autonomous navigation on inclined terrain](https://github.com/PieroJF/Autonomous-Navigation-and-3D-Mapping-for-Grass-Cutting-Robots-on-Inclined-Terrains) —
-  OctoMap-style mapping, ICP, traversability analysis in C. Team of 4 — my role:
-  LiDAR pipeline, occupancy grid + ICP, traversability cost function, co-developed
-  the 6-state EKF.
-- [FrED Factory assembly cell](https://github.com/PieroJF/Fred-Factory-xArm-robot-assembly-line) —
-  xArm 6 + Siemens PLC + machine vision workcell. Team of 5 — my role: robot
-  programming and integration.
-
-## License
-
-[MIT](LICENSE).
-
----
-
-<sub>Curated and intentional. If it's here, it's meant to be shared.</sub>
+When citing a result, please include the revision and name the experiment you ran.

@@ -1,67 +1,70 @@
-# Laser Triangulation — Working Notes
+# Laser triangulation and surface effects
 
-Textbook-level notes on the sensing principle behind laser line profilers and
-single-point triangulation sensors. Nothing here is project-specific.
+On a curved surface, the ends of a projected stripe can disappear from the
+camera image. A circle may still fit the surviving points closely. How much
+of the original arc did those points cover?
 
-## Operating principle
+## From an image to a profile
 
-A laser projects a spot (point sensor) or a stripe (line profiler) onto the target.
-A camera observes the illuminated region from a known baseline angle. As the surface
-moves toward or away from the sensor, the image of the spot/stripe shifts across the
-detector; with the baseline geometry calibrated, that shift maps to distance.
+A laser illuminates the surface and a detector observes the return from a
+different position. As the surface moves in depth, the image of the illuminated
+region moves across the detector. Calibration relates that image position to
+coordinates in the sensor frame.
 
-Line profilers image the whole stripe at once, returning a 2D profile (hundreds to
-thousands of points per exposure) in the sensor's X–Z plane. Point sensors return a
-single distance but can be packaged far smaller and often reach better single-point
-linearity for a given budget.
+- A **point sensor** tracks a spot and reports a distance. To build a contour,
+  the system also needs the positions at which it acquired those distances.
+- A **line profiler** projects a sheet of light. Its intersection with the
+  surface forms a stripe. In a geometric camera model, a ray through each
+  detected stripe location intersects the calibrated laser plane to give a
+  profile point. Combining profiles into a 3D surface requires their relative
+  poses.
 
-The camera is usually tilted per the **Scheimpflug condition** so the entire
-measuring range stays in focus: image plane, lens plane, and the laser plane
-intersect in a common line.
+Some systems tilt the lens or detector to bring the laser plane into focus
+across the field. In the idealised **Scheimpflug** arrangement, the extensions
+of the object, lens and image planes meet along a common line.
+[Álvarez and colleagues](https://doi.org/10.3390/s21030765) describe one
+calibration method for this geometry.
 
-## Specifications that matter when selecting a sensor
+## Reading a sensor specification
 
-| Spec | What it means | Why it bites |
+| Specification | What to establish for the intended measurement |
+|---|---|
+| Stand-off and depth range | Identify the housing datum and the near and far limits. Check where the manufacturer defines the nominal distance. |
+| Profile width and pitch | Check how both vary with depth. Count usable points across the feature after masking and filtering. |
+| Resolution and repeatability | Identify the axis, target, exposure, bandwidth and averaging used for each value. |
+| Linearity | Identify the reference, interval and test surface. Convert any percentage of range to length before comparing it with observed deviations. |
+| Acquisition rate | Check the rate at the required exposure. During motion, verify the spacing and timing of successive profiles. |
+
+The choice between a spot and a line depends on the required contour, optical
+access and how well the relative positions are known. A single stripe samples
+only the visible portion of a section. Inferring roundness over the full
+circumference requires additional coverage.
+
+## Checks on reflective or machined surfaces
+
+| Observation | Possible mechanism | Check |
 |---|---|---|
-| Stand-off (SMR) | Distance from sensor face to the start/middle of the range | Sets packaging: how close the body has to fly over the surface |
-| Measuring range (MR) | Usable depth window | Bigger range generally trades away resolution and linearity |
-| Linearity | Systematic deviation across the range, usually ±% of MR | This is the floor of your Type B budget — resolution numbers on the datasheet are not accuracy |
-| Resolution | Smallest detectable change (often quoted at an averaging setting) | Marketing favourite; check the averaging/exposure behind it |
-| Profile width (line sensors) | Stripe length at stand-off | Determines coverage per exposure and lateral point density |
-| Laser class | Typically 2/2M/3R for metrology heads | Drives the safety case (enclosure, interlocks, training) |
+| Missing points at one end of a profile | A specular return misses the receiver, saturates it or is blocked by the part | Inspect intensity and validity flags. Check both the illumination path and the viewing path. |
+| Fine structure in the stripe shifts its apparent centre | Speckle from coherent light scattered by a rough surface | Compare repeat exposures at one position with scans after a small lateral displacement on a uniform reference. |
+| Two stripe candidates at one image location | Secondary reflections in a groove or bore | Inspect the raw image and compare views from another angle. |
+| A height step coincides with a finish change | Uneven illumination or reflectance shifts the detected stripe centre | Scan a reference with known geometry across the finish transition. |
+| The profile changes slowly over time | Thermal drift in the optics, mounting or part | Log temperatures and measure a stable reference throughout the session. |
 
-Rule of thumb from the datasheet fine print: **specified linearity assumes a
-cooperative surface**. Machined steel is not one.
+[Dorsch, Häusler and Herrmann](https://doi.org/10.1364/AO.33.001306) analyse
+the dependence of speckle uncertainty on optical parameters.
+[NIST experiments with a laser spot probe](https://www.nist.gov/publications/performance-evaluation-experiments-laser-spot-triangulation-probe)
+illustrate how to investigate the influence of the target and the setup.
 
-## Error sources on machined metal
+## What happens to a fitted diameter?
 
-- **Specular reflection.** Ground/turned steel behaves partly like a mirror. At the
-  wrong incidence angle the return either saturates the detector or misses it
-  entirely (dropout). Managing incidence geometry is half the job.
-- **Speckle.** Coherent illumination on a rough surface produces interference
-  speckle, which shifts the imaged centroid randomly — a fundamental noise floor
-  proportional to surface roughness and optics geometry.
-- **Penumbra / occlusion.** On concave geometry (bores, grooves) either the laser or
-  the camera line of sight gets clipped. Triangulation needs both paths clear.
-- **Secondary reflections.** Shiny concave surfaces can bounce the stripe onto the
-  detector from a second path, producing ghost profiles that must be filtered.
-- **Surface colour/finish transitions.** Absorptivity changes shift the effective
-  centroid (spot deformation error).
-- **Thermal drift.** Both the sensor optics and the part expand; a 610 mm steel part
-  grows ~7 µm per °C per 610 mm (α ≈ 11.5 µm/m·°C). At micrometre targets,
-  temperature is a first-class citizen of the uncertainty budget.
+Record the angular span and gaps in the valid data before and after filtering.
+If filtering removes the ends of an arc, the remaining points can have smaller
+residuals while constraining the radius less tightly. Compare repeated diameter
+estimates and deviations from a calibrated reference over the intended range
+of surfaces and orientations.
 
-## Point vs line, in one paragraph
-
-A line profiler buys you form information per exposure (roundness, local defects,
-edges) and faster area coverage; a point sensor buys you packaging freedom and, at
-fixed cost, often better per-point linearity. Which one wins depends on the
-measurand and the space you have to put the sensor in — not on either being
-"better".
-
-## References
-
-Standard starting points: JCGM 100 (GUM) for uncertainty; ISO 25178 / surface
-texture literature for speckle behaviour; sensor vendor application notes
-(Micro-Epsilon, Keyence, LMI) for triangulation geometry and Scheimpflug
-optics.
+The [Atelier arc study](../demos/arc_study.py) varies angular span at a fixed
+point count. It isolates the effect of geometry under an assumed noise model.
+Real dropouts can also change point count, spacing and which parts of a
+surface contribute to the fit. Include those effects in the
+[measurement review](measurement-uncertainty.md) when the evidence warrants it.

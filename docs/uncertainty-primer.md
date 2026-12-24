@@ -1,241 +1,170 @@
-# Measurement Uncertainty — A Practical Primer
+# Measurement uncertainty for a fitted diameter
 
-*Type A, Type B, combined, expanded — and why U/T ≤ 10% is the line between a gauge
-and a guess.*
+Two circles can follow the same short arc closely and still have very different
+diameters. How much does a small residual tell us about the diameter we report?
 
-This is a didactic walk through the GUM/NIST framework for expressing measurement
-uncertainty, written for engineers who need to answer one question: **is this
-measurement system good enough for this tolerance?** Everything here is textbook
-material (JCGM 100 "the GUM", NIST TN 1297, AIAG MSA) — nothing project-specific.
+The [Atelier examples](../README.md) let us answer that question for a particular
+noise model. A measurement on a real part calls for more evidence. This guide
+walks from the simulation to a small uncertainty budget and a decision near a
+tolerance limit. The [working notes](../foundations/measurement-uncertainty.md)
+give a shorter checklist.
 
-Companions in this repo: the terse working-notes version lives in
-[`foundations/measurement-uncertainty.md`](../foundations/measurement-uncertainty.md),
-and [`demos/circle_fit_monte_carlo.py`](../demos/circle_fit_monte_carlo.py) is a
-runnable illustration of the Type A / Monte Carlo half of the story.
+## What the simulation measures
 
----
+Each synthetic profile contains 800 points. The model adds independent noise
+with a standard deviation of 5 µm per coordinate. Each profile yields one fitted
+diameter. The [results table](../data/arc-study.csv) includes both the original
+60° case and the pooled result for the same arc.
 
-## 1. A measurement is an interval, not a number
+| Simulation | Profiles | Standard deviation of fitted diameters | Mean radial RMS residual |
+|---|---:|---:|---:|
+| [Single run](../demos/circle_fit_monte_carlo.py), seed `20260703` | 2,000 | 8.23 µm | 4.99 µm |
+| [Arc study](../demos/arc_study.py), all three seeds pooled | 6,000 | 8.33 µm | 4.99 µm |
 
-A sensor that *reads* to 0.1 µm is not a sensor that *measures* to 0.1 µm.
-Resolution says how fine the display steps are; it says nothing about calibration
-offsets, drift, operator effects, or the physics of the surface being measured.
+The pooled sample includes the first run. The two standard deviations estimate
+the same quantity from different sample sizes. Pooling means computing the
+standard deviation across all 6,000 diameters, including variation between runs.
 
-The GUM's answer is to stop reporting bare numbers and report **intervals**:
+The **radial residual** compares a point with its own fitted circle. We take
+the root mean square (RMS) within each profile and then average across profiles.
+The **diameter standard deviation** compares the estimates from different
+profiles. With a short arc, a shift in the fitted centre can offset a change in
+radius and leave the residuals almost unchanged.
 
-```text
-D = 152.4000 mm ± 0.025 mm   (k = 2)
-```
+As a check, the arc study uses a second estimator that knows the true centre.
+The pooled diameter standard deviation at 60° then falls to 0.35 µm. This
+calculation shows how much information the centre supplies. A centre estimated
+from real data would carry its own uncertainty.
 
-Read: "the true diameter plausibly lies within ±25 µm of 152.4000 mm, with roughly
-95% coverage." The half-width of that interval is the **expanded uncertainty U**.
-Producing a defensible U is the entire game; the rest of this primer is the recipe.
+These simulations propagate assumed noise through a fit. More trials help
+estimate the distribution under that model. A Type A evaluation of instrument
+repeatability would require observations of the physical measurement process.
+Doubling the simulated standard deviation alone cannot establish the expanded
+uncertainty of a physical measurement.
 
-A useful distinction to keep straight:
+## Define the result before collecting data
 
-- **Error** = (measured value − true value). Unknowable in practice, because the true
-  value is unknowable. A specific miss.
-- **Uncertainty** = quantified doubt about the result. An interval you *can* evaluate,
-  and the thing standards ask you to report.
+For a real part, specify the **measurand**, the quantity to be measured. For
+example, a drawing might require a particular diameter in a defined section at a
+reference temperature. Check that the sampling pattern, fitting criterion and
+reference frame actually represent that quantity. A partial arc can miss form
+deviations elsewhere on the section.
 
-## 2. Type A — what repetition tells you
+Document whether one profile or the mean of several complete measurements
+produces the reported result. The display resolution describes the size of a
+reading step. The measurement error is the difference between a measured value
+and a reference value. Uncertainty characterises the dispersion of values that
+the available information supports for the measurand.
 
-A **Type A** evaluation is any uncertainty estimated *statistically from repeated
-measurements*. Measure the same feature n times under defined conditions, compute the
-sample standard deviation `s`, and:
+## Evaluate the inputs
 
-- uncertainty of a **single** measurement: `u = s`
-- uncertainty of the **mean** of n measurements: `u_A = s / √n`
+The [Guide to the expression of uncertainty in measurement](https://www.bipm.org/en/doi/10.59161/JCGM100-2008E)
+uses **Type A** and **Type B** to describe how an uncertainty component was
+evaluated. Either method can apply to the uncertainty of a correction.
 
-That √n is why averaging is the cheapest accuracy upgrade in metrology — and why
-uncertainty statements must say *what* they apply to (one shot or a mean of 25).
+**Type A** uses statistical analysis of a series of observations. Suppose
+repeated, independent measurements under stable conditions give a sample
+standard deviation `s`. The repeatability contribution is estimated by `s` for a
+single result and by `s/√n` for a mean of `n` such measurements. Here `n` counts
+independent measurements of the diameter. The 800 points in one fit do not
+constitute 800 repeat measurements of diameter.
 
-Two subtleties worth internalizing:
+If all runs use one mounting, they say little about remounting. If all share a
+calibration offset, averaging preserves that offset. Investigate significant
+systematic effects, apply appropriate corrections and evaluate the uncertainty
+of each correction.
 
-1. **Conditions define what you captured.** Back-to-back repeats capture short-term
-   noise (repeatability). Re-fixture the part, change operator, come back tomorrow —
-   the scatter grows, because you are now sampling more of reality
-   (reproducibility). A Type A number is only as honest as its conditions.
-2. **Repetition cannot see constant offsets.** If the instrument reads 10 µm high
-   every single time, `s` is blind to it. That is what Type B is for.
+**Type B** draws on other information, such as a calibration certificate,
+physical bounds or prior knowledge. The following conversions depend on the
+stated assumptions.
 
-The Monte Carlo demo in this repo is a pure Type A machine: it "measures" a synthetic
-cylinder 2,000 times and lets the scatter of the fitted diameters *be* the statistic.
+| Evidence | Interpretation | Standard uncertainty |
+|---|---|---:|
+| Certificate giving expanded uncertainty `U` and factor `k` | Same quantity and applicable conditions | `U/k` |
+| Bounds `±a` | Uniform distribution across the interval | `a/√3` |
+| Bounds `±a` | Symmetric triangular distribution with its peak at zero | `a/√6` |
+| Reading rounded to a step `q` | Uniform rounding error between `−q/2` and `q/2` | `q/√12` |
 
-## 3. Type B — what repetition can't tell you
+Justify the distribution. A manufacturer's limit alone rarely describes how
+values vary within that limit. Check whether the observed scatter already
+includes rounding or mounting effects before adding separate terms.
 
-A **Type B** evaluation is any uncertainty estimated *by other means*: certificates,
-datasheets, physics, experience. Typical sources for a dimensional system:
+## Combine contributions in the units of the result
 
-| Source | Where the number comes from |
-|---|---|
-| Reference artefact calibration | The artefact's calibration certificate |
-| Instrument linearity | Manufacturer datasheet |
-| Resolution / quantisation | The instrument's least significant step |
-| Thermal expansion | Materials physics: `ΔL = α·L·ΔT` |
-| Fixturing / re-mounting | Dedicated experiments or experience |
-
-Each source arrives as a bound or a stated interval, and must be converted to a
-**standard uncertainty** (a 1-sigma equivalent) by assuming a distribution:
-
-| You are given | Assume | Divide by |
-|---|---|---|
-| A certificate quoting ±X at k=2 | Normal | 2 |
-| A datasheet limit "±a" with no other info | Rectangular (uniform) | √3 |
-| A resolution step of a | Rectangular over one step | √12 |
-| "Somewhere near the middle" bounds | Triangular | √6 |
-
-The rectangular/√3 rule is the workhorse: when a manufacturer says "±a" and nothing
-else, honesty requires assuming the value could be anywhere in that band.
-
-**Thermal deserves special respect at micrometre targets.** Steel grows by roughly
-11.5 µm per metre per °C. A 610 mm steel part therefore changes ~7 µm per °C — on
-the same order as an entire gauge-capable uncertainty budget. Temperature is not a
-footnote; it is a first-class budget row.
-
-## 4. Combine — the root-sum-square
-
-With every source expressed as a standard uncertainty `u_i`, and provided the sources
-are independent, they combine as a root-sum-square into the **combined standard
-uncertainty**:
+Write the measurement model as `y = f(x₁, …, xₘ)`. For each input, calculate
+its sensitivity coefficient `cᵢ = ∂f/∂xᵢ` at the estimated input values. The
+first-order propagation formula for combined standard uncertainty is
 
 ```text
-u_c = √(u_1² + u_2² + ... + u_n²)
+u_c²(y) = Σᵢ [cᵢ u(xᵢ)]² + 2 Σ_{i<j} cᵢ cⱼ cov(xᵢ, xⱼ)
 ```
 
-Two practical consequences:
+For example, a temperature uncertainty in kelvin needs a sensitivity in µm/K
+before it contributes to a diameter in µm. The thermal change of a length `L`
+is approximately `α L ΔT` for a constant expansion coefficient `α` over a small
+temperature range. The sign of the correction depends on how the model refers
+the result to the reference temperature.
 
-- **The biggest row dominates.** Because contributions add in quadrature, a 10 µm row
-  next to a 3 µm row means the 3 µm row is almost irrelevant. Engineering effort goes
-  to the largest row; polishing small rows is procrastination with extra steps.
-- **Independence is an assumption you must earn.** Correlated sources need covariance
-  terms (GUM §5.2), which are painful. The better design move is to make sources
-  independent *by construction* — separate the calibration path from the measurement
-  path, control temperature rather than model correlated drifts.
+For uncorrelated inputs the covariance terms vanish. Otherwise their signs and
+the sensitivities determine whether they increase or decrease the total.
+If linearisation is inadequate, [Monte Carlo propagation](https://www.bipm.org/en/doi/10.59161/JCGM101-2008)
+can carry a joint distribution through the full calculation. Its usefulness
+still depends on the evidence for the inputs and their dependence.
 
-When the measurement function is significantly non-linear, the analytic RSS can
-mislead — the GUM's Supplement 1 (JCGM 101) answer is **Monte Carlo propagation**:
-simulate the inputs, push them through the actual computation, and read the output
-distribution directly. That is exactly what the demo script does for a circle fit.
+### A two-term example
 
-## 5. Expand — U = k·u_c
+Consider a **hypothetical** result formed by averaging four independent readings
+and applying a common additive calibration correction. Assume unit sensitivities,
+uncorrelated inputs and negligible other effects for this calculation.
 
-The combined `u_c` is a 1-sigma quantity: an interval of ±u_c covers only ~68% of a
-normal distribution. Industry wants more confidence than that, so the GUM defines the
-**expanded uncertainty**:
+| Contribution | Evidence | Standard uncertainty in diameter |
+|---|---|---:|
+| Mean of four readings | A separate repeatability study gives `s = 6 µm` | `6/√4 = 3 µm` |
+| Common correction | Certificate gives `U = 8 µm` at `k = 2` | `8/2 = 4 µm` |
 
-```text
-U = k · u_c        (k = 2  →  ~95% coverage)
-```
+The combined standard uncertainty is `u_c = √(3² + 4²) = 5 µm`. Only the first
+term decreases with the number of readings. For an actual instrument, check
+the [optical and surface effects](../foundations/laser-triangulation.md) and
+test the assumptions behind any omitted terms.
 
-k = 2 is the near-universal industrial default. State it explicitly every time —
-"±25 µm" without a coverage factor is ambiguous by a factor of two.
+The expanded uncertainty is `U = k u_c`. With a chosen coverage factor of 2,
+this example gives `U = 10 µm`. A report could read **D = (50.045 ± 0.010) mm,
+k = 2**, identifying the procedure and the four-reading mean. A coverage
+probability near 95% requires an approximately normal output distribution and
+a sufficiently reliable estimate of `u_c`. See [NIST Technical Note 1297,
+section 6 and Appendix B](https://www.nist.gov/pml/nist-technical-note-1297).
 
-## 6. The budget table — the working artefact
+## Decide what to do near a limit
 
-The deliverable of all of the above is one table, with one row per source:
+Suppose the allowable diameter ranges from 49.950 to 50.050 mm. The full
+tolerance width `T` is 100 µm. Our illustrative `U/T` is 10%. An organisation
+can set this ratio as a design target. The ratio alone establishes neither
+conformity of a part nor fitness of a gauge for every application.
 
-| Source | Type | Distribution | u (µm) |
-|---|---|---|---|
-| Repeatability (mean of n) | A | normal | … |
-| Reference artefact calibration | B | normal (k=2 cert) | … |
-| Sensor linearity | B | rectangular | … |
-| Resolution | B | rectangular | … |
-| Thermal (part + structure) | B | rectangular | … |
-| Fixturing | B | evaluated | … |
-| **Combined u_c** | | RSS | … |
-| **Expanded U (k=2)** | | | … |
+Consider a rule that requires the entire coverage interval to lie inside the
+specification to declare conformity. It declares nonconformity if the interval
+lies wholly outside. Other results remain inconclusive under this rule.
 
-This table is not paperwork — it is a *design tool*. It tells you where the next
-engineering hour goes (the biggest row) and it is the evidence you present when
-someone asks "why should I believe this machine?"
+- With constant symmetric `U = 10 µm`, a guard band of 10 µm at each end
+  places the acceptance limits at 49.960 and 50.040 mm. The acceptance width
+  is `T − 2U = 80 µm`.
+- The reported 50.045 mm lies within specification, but its interval runs from
+  50.035 to 50.055 mm. It crosses the upper limit, so the result is inconclusive.
 
-## 7. Why U/T ≤ 10% matters in QC
+A binary accept/reject procedure needs an explicit rule for these cases.
+Agree on the rule, the consequences of each decision and the risks of false
+acceptance and false rejection before inspection. [JCGM 106:2012](https://www.bipm.org/en/doi/10.59161/JCGM106-2012)
+discusses the role of uncertainty in conformity assessment.
 
-Now the payoff. Suppose a part feature carries a tolerance band of total width **T**,
-and your measurement system has expanded uncertainty **U**. Every measurement near a
-tolerance limit is a bet, and U is the size of your blind spot.
+## Check the measurement process
 
-ISO 14253-1 formalizes it with **guard bands**: to *prove* a part conforms, you must
-shrink the acceptance zone by U at each end. The band you can actually pass parts in
-is `T − 2U` wide:
+A crossed [gauge repeatability and reproducibility study](https://itl.nist.gov/div898/handbook/mpc/section4/mpc41.htm)
+can have several operators measure the same parts repeatedly in randomised
+order. Estimate within-operator variation and differences among operators,
+and check for part-by-operator interactions. Use calibrated references to
+investigate bias and repeat checks over time to assess drift.
 
-- At **U/T = 10%**, guard-banding costs you 20% of the tolerance band. Livable.
-- At **U/T = 30%**, you surrender 60% of the band — you now reject large numbers of
-  genuinely good parts, or you skip guard-banding and ship bad ones.
-- At **U/T = 50%**, measurement near the limits is a coin flip dressed as data.
-
-Hence the convention: a measurement system is **gauge-capable** for a tolerance when
-**U/T ≤ 10%** (some industries accept ≤ 20% for non-critical features). The gauge is
-allowed to consume at most a tenth of the tolerance it polices.
-
-Concrete pairing, taken from this repo's thesis context: a part tolerance of
-T = 254 µm and a system target of U(k=2) ≤ 25 µm gives U/T ≈ 9.8% — just under the
-gauge-capability line. That is not a coincidence; the target was *derived* from the
-tolerance, which is the correct direction of travel: tolerance first, then the
-uncertainty budget the tolerance can afford, then the instrument that budget permits.
-
-## 8. The top-down check — Gage R&R
-
-A GUM budget is a **bottom-up prediction** built from certificates and datasheets.
-**Gage R&R** (from AIAG's Measurement Systems Analysis) is the **top-down check**
-that reality agrees. A crossed study — typically 10 parts × 3 operators × 3 trials —
-decomposes the observed variation into:
-
-- **Repeatability** (equipment variation): same operator, same part, re-measured.
-- **Reproducibility** (appraiser variation): different operators on the same parts.
-- **Part-to-part**: the variation you actually want to see.
-
-Acceptance per AIAG, on %GRR (measurement variation as a share of tolerance or study
-variation): **< 10%** acceptable · **10–30%** conditional · **> 30%** not acceptable.
-
-The two views discipline each other. A system that passes its GUM budget but fails
-Gage R&R has an unmodelled source — usually fixturing, operator interaction, or drift
-between sessions. That gap is information, not embarrassment: it points at the
-missing budget row.
-
-## 9. Worked thread — the demo, end to end
-
-[`demos/circle_fit_monte_carlo.py`](../demos/circle_fit_monte_carlo.py) runs the
-Type A / Monte Carlo half of this primer on synthetic data: a 60° arc of a 152.4 mm
-cylinder, sampled at 800 points per profile with 5 µm (1σ) per-point noise, fitted by
-least squares, 2,000 times. With its fixed seed it reproduces exactly:
-
-```text
-fit std dev (Type A)   :       8.23 um
-expanded U (k=2)       :      16.47 um   [fit noise only]
-```
-
-Two lessons, one per direction:
-
-1. **Averaging works.** Individual points are noisy at 5 µm; the fitted diameter's
-   own scatter (8.23 µm across full fits of 800-point arcs, U(k=2) = 16.47 µm) shows
-   how a least-squares fit concentrates hundreds of weak observations into one strong
-   one. This is the statistical engine of optical metrology.
-2. **One row is not a budget.** 16.47 µm of fit noise against a 25 µm total target
-   does *not* mean the target is met — it means the fit-noise row leaves room for the
-   calibration, linearity, thermal and fixturing rows that RSS on top of it. And this
-   is synthetic data: a method validation, not an empirical result.
-
-## 10. Common mistakes
-
-- **Quoting resolution as accuracy.** The display step is the *smallest* row of the
-  budget, never the whole budget.
-- **Reporting 1σ as if it were coverage.** Always state U with its k factor.
-- **RSS-ing correlated sources.** Thermal effects on part and frame, for example, may
-  move together; RSS of dependent terms understates u_c.
-- **Ignoring temperature.** At micrometre targets on decimetre steel parts, °C-level
-  drifts are budget-dominating (§3).
-- **Treating Gage R&R as a substitute for calibration.** GR&R sees scatter, not bias.
-  A perfectly repeatable, perfectly reproducible gauge can still read 50 µm high all
-  day. Only comparison to a calibrated reference catches that.
-- **Padding the budget "to be safe".** An inflated U fails good parts at the guard
-  bands. Honesty cuts both ways.
-
-## References
-
-- JCGM 100:2008 — *Guide to the Expression of Uncertainty in Measurement* (the GUM)
-- JCGM 101:2008 — *Supplement 1: Propagation of distributions using a Monte Carlo method*
-- NIST Technical Note 1297 — *Guidelines for Evaluating and Expressing the Uncertainty of NIST Measurement Results*
-- AIAG — *Measurement Systems Analysis*, 4th ed.
-- ISO 14253-1 — *Decision rules for verifying conformity or nonconformity with specifications*
+When reporting a percentage from a gauge study, give the variation measure,
+multiplier and denominator. A percentage of total study variation and a
+percentage of tolerance answer different questions. Neither can be substituted
+directly for `U/T`.

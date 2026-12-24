@@ -1,81 +1,65 @@
-# Measurement Uncertainty — Working Notes
+# Measurement uncertainty and repeatability
 
-The GUM chain and gauge-capability logic, as used to decide whether a measurement
-system is fit for a tolerance. Textbook material (JCGM 100, NIST TN 1297, AIAG MSA);
-nothing project-specific.
+Use this checklist when reviewing a diameter measurement. The
+[practical guide](../docs/uncertainty-primer.md) works through an example from
+the fit to a decision near a specification limit.
 
-## Why "resolution" is not the answer
+## What does the reported diameter represent?
 
-A sensor that reads to 0.1 µm can still be a terrible gauge for a ±0.1 mm tolerance
-if it drifts with temperature, disagrees between operators, or carries a calibration
-offset. The question is never "how fine does it read" but **"how wide is the
-interval within which the true value plausibly lies"** — that interval is the
-expanded uncertainty U.
+Record the section, reference temperature, sampling pattern, fitting criterion
+and treatment of missing points. State whether the result comes from one
+profile, a mean of fitted diameters or a single fit to merged profiles. These
+procedures can yield different results on the same part.
 
-## The GUM chain
+Keep three observations separate.
 
-1. **Type A evaluation** — statistical. Repeat the measurement n times under
-   defined conditions; the standard uncertainty of the mean is
-   `u_A = s / √n` (s = sample standard deviation).
-
-2. **Type B evaluation** — everything you can't get from repetition. Calibration
-   certificate of the reference artefact, sensor linearity from the datasheet,
-   resolution quantisation (`a/√12` for resolution a), thermal expansion
-   (`ΔL = α·L·ΔT`), fixturing repeatability. Each source gets converted to a
-   standard uncertainty assuming a distribution (rectangular → divide the half-width
-   by √3, normal from a k=2 certificate → divide by 2).
-
-3. **Combine** — root-sum-square of all independent contributions:
-   `u_c = √(Σ u_i²)`. Correlated sources need covariance terms; the safe design
-   move is to make sources independent by construction.
-
-4. **Expand** — `U = k·u_c`, with k=2 giving ~95% coverage for a roughly normal
-   combined distribution.
-
-Report as: `D = 152.4000 mm ± 0.025 mm (k=2)`.
-
-## The budget table
-
-The working artefact is a table with one row per source — it tells you where to
-spend engineering effort (attack the biggest row, ignore the rest):
-
-| Source | Type | Distribution | u (µm) |
-|---|---|---|---|
-| Repeatability (25 reps) | A | normal | … |
-| Reference artefact calibration | B | normal (k=2 cert) | … |
-| Sensor linearity | B | rectangular | … |
-| Resolution | B | rectangular | … |
-| Thermal (part + frame) | B | rectangular | … |
-| **Combined u_c** | | RSS | … |
-| **Expanded U (k=2)** | | | … |
-
-## Gauge capability
-
-Convention: a measurement system is **capable** for tolerance T when
-**U/T ≤ 10%** (some industries accept ≤ 20% for non-critical features). At
-U/T = 10%, the gauge consumes a tenth of the tolerance band — measurement decisions
-near the limits stay trustworthy.
-
-## Gage R&R (MSA)
-
-The GUM budget is bottom-up prediction; **Gage R&R is the top-down check** that
-reality agrees. A crossed study (typically 10 parts × 3 operators × 3 trials)
-decomposes observed variation into equipment variation (repeatability), appraiser
-variation (reproducibility), and part-to-part variation. Acceptance per AIAG MSA:
-
-| %GRR (of tolerance or study variation) | Verdict |
+| Observation | Question it answers |
 |---|---|
-| < 10% | acceptable |
-| 10–30% | conditional — depends on application and cost |
-| > 30% | not acceptable |
+| Radial RMS residual | How closely do the sampled points follow their fitted circle? |
+| Standard deviation across repeated diameters | How much do estimates vary under the conditions repeated? |
+| Difference from a calibrated reference | How far is this result from the assigned value, given the uncertainty of the comparison? |
 
-A system that passes its GUM budget but fails GR&R has an unmodelled source —
-usually fixturing, operator interaction, or drift between sessions. That gap is
-information, not embarrassment.
+The [arc study](../demos/arc_study.py) illustrates the first two with synthetic
+profiles. At 30° and 180° the mean radial RMS residual rounds to 4.99 µm in
+both cases. With the centre fitted, the corresponding diameter standard
+deviations are 33.94 and 0.80 µm across 6,000 profiles per angle. These values
+describe how the fit responds to the assumed noise.
 
-## References
+## What evidence supports the uncertainty budget?
 
-- JCGM 100:2008 — *Guide to the Expression of Uncertainty in Measurement* (the GUM)
-- NIST Technical Note 1297 — *Guidelines for Evaluating and Expressing Uncertainty*
-- AIAG — *Measurement Systems Analysis*, 4th ed.
-- ISO 14253-1 — decision rules for proving conformance with specifications
+For each input, record its estimate, units, evidence, standard uncertainty,
+sensitivity coefficient and any covariance with other inputs.
+
+| Input or effect | Evidence to look for | Check before combining |
+|---|---|---|
+| Repeatability | Repeated complete measurements under defined conditions | Use `s/√n` only for a mean of `n` independent results with common variance. Use `s` for one such result. |
+| Reference correction | Applicable certificate with `U` and `k` | Convert to `U/k`. A shared correction persists across repeats. |
+| Rounding | Reading step `q` | Use `q/√12` for uniform rounding over one step. Check for overlap with observed scatter. |
+| Temperature | Temperature records, expansion coefficients and reference conditions | Convert to diameter units. Check whether the part and reference share a temperature error. |
+| Mounting and operator | Repeat measurements after remounting and across operators | Check which effects the repeatability study already captured. |
+| Surface and geometry | Reference comparisons across finishes, positions and arc spans | Check for systematic changes in coverage or bias. |
+
+**Type A** uses statistical analysis of observations. **Type B** uses other
+information. The classification follows the evaluation method. For example,
+remounting can be assessed statistically in a dedicated experiment or from
+prior knowledge if that is the available evidence. Monte Carlo propagation
+can use inputs evaluated by either method.
+
+## How was the result combined and used?
+
+1. Apply corrections for significant known systematic effects and carry
+   their uncertainties through the measurement model.
+2. For a locally linear model with uncorrelated inputs, combine the
+   sensitivity-weighted contributions as `u_c = √(Σᵢ [cᵢ u(xᵢ)]²)`. Include
+   covariance terms for correlated inputs. Check the linear approximation.
+3. Report the result with units. If quoting expanded uncertainty `U = k u_c`,
+   state `k` and justify any claimed coverage probability.
+4. Record the full tolerance width `T` and the agreed decision rule. A target
+   such as `U/T ≤ 10%` is application-specific. A gauge R&R percentage uses
+   its own measure of variation and denominator. Check both definitions
+   before making comparisons.
+
+For the evaluation methods and propagation equations, see
+[NIST Technical Note 1297](https://www.nist.gov/pml/nist-technical-note-1297).
+For acceptance limits and decision risks, see
+[JCGM 106:2012](https://www.bipm.org/en/doi/10.59161/JCGM106-2012).
